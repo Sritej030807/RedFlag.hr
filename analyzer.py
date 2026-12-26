@@ -1,6 +1,104 @@
 import re
 from urllib.parse import urlparse
+from difflib import SequenceMatcher
+import json
+from datetime import datetime, timezone
+from urllib.request import Request, urlopen
 
+OFFICIAL_BRANDS = {
+    "google": {"google.com", "google.co.in", "withgoogle.com"},
+    "microsoft": {"microsoft.com"},
+    "amazon": {"amazon.com", "amazon.in", "amazon.jobs"},
+    "infosys": {"infosys.com"},
+    "tcs": {"tcs.com"},
+    "wipro": {"wipro.com"},
+    "accenture": {"accenture.com"},
+    "cognizant": {"cognizant.com"},
+    "deloitte": {"deloitte.com"},
+    "apple": {"apple.com"},
+    "meta": {"meta.com", "metacareers.com"},
+    "flipkart": {"flipkart.com", "flipkartcareers.com"},
+    "ibm": {"ibm.com"},
+    "oracle": {"oracle.com"},
+    "adobe": {"adobe.com"},
+    "linkedin": {"linkedin.com"},
+}
+
+LEET_TABLE = str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "@": "a"})
+
+def find_impersonated_brand(host: str):
+    """Return the brand name if `host` looks like a fake copy of an official company site."""
+    normalized = host.translate(LEET_TABLE)
+    parts = re.split(r"[^a-z0-9]+", normalized)
+    # Drop empty pieces and the final ending (.com, .xyz, etc.)
+    tokens = [p for p in parts[:-1] if p] if len(parts) > 1 else parts
+
+    for brand, official_domains in OFFICIAL_BRANDS.items():
+        # Safe if it IS the official site (or a real subdomain like careers.google.com)
+        if any(host == d or host.endswith("." + d) for d in official_domains):
+            continue
+
+        # Exact brand word inside a fake domain (e.g. infosys-careers.xyz, google.com.fake.net)
+        if brand in tokens:
+            return brand
+
+        # Fuzzy typo check for longer brand names (e.g. amazn-jobs.com, infosis-portal.com)
+        if len(brand) >= 5:
+            for token in tokens:
+                if abs(len(token) - len(brand)) <= 1:
+                    similarity = SequenceMatcher(None, token, brand).ratio()
+                    if similarity >= 0.8:
+                        return brand
+
+    return None
+# Two-part country endings so "careers.google.co.in" becomes "google.co.in" (not "co.in")
+TWO_PART_TLDS = {
+    "co.in", "org.in", "net.in", "ac.in",
+    "co.uk", "org.uk", "com.au", "co.jp",
+}
+
+
+def get_base_domain(host: str) -> str:
+    """Turn a subdomain like 'careers.google.com' into its registered domain 'google.com'."""
+    parts = host.lower().strip(".").split(".")
+    if len(parts) >= 3 and ".".join(parts[-2:]) in TWO_PART_TLDS:
+        return ".".join(parts[-3:])
+    if len(parts) >= 2:
+        return ".".join(parts[-2:])
+    return host.lower()
+
+
+def get_domain_age_info(host: str):
+    """Query the public RDAP registry for when a domain was created (free, no API key)."""
+    if not host or re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", host):
+        return None
+    if host in FREE_EMAIL_DOMAINS or host in SHORTENER_DOMAINS:
+        return None
+
+    base_domain = get_base_domain(host)
+    url = f"https://rdap.org/domain/{base_domain}"
+    # Polite User-Agent header + 4-second timeout so a slow registry never freezes our app
+    request = Request(url, headers={"User-Agent": "RedFlag.hr/1.0"})
+
+    try:
+        with urlopen(request, timeout=4) as response:
+            data = json.loads(response.read().decode("utf-8"))
+
+        for event in data.get("events", []):
+            if event.get("eventAction") == "registration":
+                raw_date = event.get("eventDate", "")
+                created_at = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                age_days = (datetime.now(timezone.utc) - created_at).days
+                return {
+                    "domain": base_domain,
+                    "age_days": age_days,
+                    "created": created_at.strftime("%Y-%m-%d"),
+                }
+    except Exception:
+        # Offline, unregistered fake domain, or slow registry -> fail safely
+        return None
+
+    return None
 FREE_EMAIL_DOMAINS = {
     "gmail.com", "yahoo.com", "outlook.com", "hotmail.com",
     "protonmail.com", "ymail.com", "rediffmail.com",
@@ -72,7 +170,8 @@ def analyze_offer(text: str, sender_email: str = "") -> dict:
     """Inspect an internship/job offer message and return a risk report."""
     combined_text = f"{sender_email}\n{text}".strip()
     flags = []
-    
+    domain_checks=[]
+    checked_age_domains=set()
     for title, severity, points, pattern, reason in PHRASE_RULES:
         found = re.search(pattern, text, re.IGNORECASE)
         if found:
@@ -96,6 +195,31 @@ def analyze_offer(text: str, sender_email: str = "") -> dict:
                 full_email,
                 f"Uses a free @{domain} address. Official HR emails usually match the company's owm website domain.",
             )
+        if domain not in FREE_EMAIL_DOMAINS:
+            base = get_base_domain(domain)
+            if base not in checked_age_domains:
+                checked_age_domains.add(base)
+                info = get_domain_age_info(base)
+                if info:
+                    domain_checks.append(info)
+                    if info["age_days"] < 30:
+                        add_flag(
+                            flags,
+                            "Brand-new sender domain",
+                            "high",
+                            35,
+                            full_email,
+                            f"Email domain '{info['domain']}' was registered only {info['age_days']} days ago ({info['created']}).",
+                            )
+                    elif info["age_days"] < 180:
+                        add_flag(
+                            flags,
+                            "Young sender domain",
+                            "medium",
+                            15,
+                            full_email,
+                            f"Email domain '{info['domain']}' is only {info['age_days']} days old ({info['created']}). Verify before replying.",
+                        )
     raw_urls = re.findall(r"https?://[^\s<>\"'\)\],]+", text)
     links_found = []
     for raw_url in raw_urls:
@@ -131,7 +255,16 @@ def analyze_offer(text: str, sender_email: str = "") -> dict:
                 url,
                 f"The domain '{host}' uses an ending commonly abused by fake career portals.",
             )
-
+        impersonated = find_impersonated_brand(host)
+        if impersonated:
+            add_flag(
+                flags,
+                "Brand lookalike domain",
+                "high",
+                35,
+                url,
+                f"Domain '{host}' mentions or mimics '{impersonated}' but is NOT an official {impersonated.title()} domain.",
+            )
         if parsed.scheme == "http":
             add_flag(
                 flags,
@@ -141,6 +274,30 @@ def analyze_offer(text: str, sender_email: str = "") -> dict:
                 url,
                 "Uses http:// instead of secure https://. Real portals protect your data with HTTPS.",
             )
+            base = get_base_domain(host)
+            if base not in checked_age_domains:
+                checked_age_domains.add(base)
+                info = get_domain_age_info(base)
+                if info:
+                    domain_checks.append(info)
+                    if info["age_days"] < 30:
+                        add_flag(
+                            flags,
+                            "Newly registered website",
+                            "high",
+                            35,
+                            url,
+                            f"Domain '{info['domain']}' was created only {info['age_days']} days ago ({info['created']}). Throwaway scam sites are often brand new.",
+                        )
+                    elif info["age_days"] < 180:
+                        add_flag(
+                            flags,
+                            "Young website domain",
+                            "medium",
+                            15,
+                            url,
+                            f"Domain '{info['domain']}' is only {info['age_days']} days old ({info['created']}). Verify the company independently.",
+                        )
     score = min(sum(flag["points"] for flag in flags), 100)
     
     if score >= 60:
@@ -170,6 +327,7 @@ def analyze_offer(text: str, sender_email: str = "") -> dict:
         "red_flags": flags,
         "links_found": links_found,
         "next_steps": next_steps,
+        "domain_checks": domain_checks,
     }
 if __name__ == "__main__":
     fake_offer = """
