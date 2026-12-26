@@ -46,7 +46,7 @@ PHRASE_RULES = [
         "Off-platform chat redirect",
         "medium",
         15,
-        r"(contact|message|reply|join|dm)\s+(us\s+)?(on\s+)?(whatsapp|telegram|instagram)",
+        r"(contact|message|reply|join|dm)\s+(us\s+|hr\s+|me\s+)?(on\s+)?(whatsapp|telegram|instagram)",
         "Moving hiring conversations strictly to WhatsApp or Telegram makes scams harder to trace.",
     ),
     (
