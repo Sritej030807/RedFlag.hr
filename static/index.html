@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width-device-width", initial-scale="1.0" />
+    <title>RedFlag.hr - Offer-Letter Lie Detector for Students</title>
+    <meta
+        name="description"
+        content="Paste an internship or job offer message to catch fee traps, fake HR emails,
+        suspicious links, and scam tactics in seconds."
+    />
+    <link
+        rel="icon"
+        type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32
+        32'%3E%3Crect width='32' height='32' rx='8' fill='%23b91c1c'/%3E%3Ctext x='16' y='21' font-
+        family='system-ui,sans-serif' font-size='13' font-weight='700' text-anchor='middle'
+        fill='white'%3ERF%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?
+        family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="/" class="brand">
+                <span class="brand-mark" aria-hidden="true">RF</span>
+                <span class="brand-name">RedFlag.hr</span>
+            </a>
+            <a href="/docs" class="heads-link" target="_blank" rel="noopener">API Docs</a>
+        </div>
+    </header>
+    <main class="container main-content">
+        <section class="intro">
+            <h1>Check an internship offer before you pay or reply</h1>
+            <p class="subtitle">
+                Paste any Whatsapp, email, or LinkedIn offer message. RedFlag.hr flags upfront fee traps,
+                shady HR emails, risky links, and pressure tactics in plain English.
+            </p>
+        </section>
+        <section class="checker-panel" aria-label="Offer analyzer">
+            <div class="sample-row">
+                <span class="sample-label">Try an example:</span>
+                <button type="button" class="sample-btn" id="sample-fake">Fake offer</button>
+                <button type="button" class="sample-btn" id="sample-subtle">Subtle scam</button>
+                <button type="button" class="sample-btn" id="sample-real">Real offer</button>
+            </div>
+        <form id="offer-form">
+        <div class="field">
+            <label for="sender-email">Sender email <span class="optional">(optional)</span></label>
+            <input
+            type="text"
+            id="sender-email"
+            placeholder="e.g. hr.company.jobs@gmail.com"
+            autocomplete="off"
+            />
+        </div>
+
+        <div class="field">
+            <label for="offer-text">Offer message</label>
+            <textarea
+            id="offer-text"
+            rows="6"
+            placeholder="Paste the full internship or job offer message here..."
+            required>
+        </textarea>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary" id="analyze-btn">Scan for Red Flags</button>
+            <button type="button" class="btn-secondary" id="clear-btn">Clear</button>
+        </div>
+        </form>
+
+        <p id="error-box" class="error-box" role="alert" hidden></p>
+    </section>
+
+    <section id="results-section" class="results-section" aria-live="polite" hidden>
+        <div class="score-summary">
+        <div class="score-header">
+            <div>
+            <p class="summary-kicker">Risk Assessment</p>
+            <h2 id="verdict-label">Low Risk</h2>
+            </div>
+            <div class="score-readout">
+            <span id="score-number">0</span>
+            <span class="score-max">/ 100</span>
+            </div>
+        </div>
+        <div class="score-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="score-bar-track">
+            <div class="score-bar-fill" id="score-bar-fill"></div>
+        </div>
+        <p id="flag-count" class="flag-count"></p>
+        </div>
+
+        <div class="result-block">
+        <h3>Message with clues highlighted</h3>
+        <div id="highlighted-preview" class="highlighted-preview"></div>
+        </div>
+
+        <div class="result-block">
+        <h3>Detected red flags</h3>
+        <ul id="flags-list" class="flags-list"></ul>
+        </div>
+
+        <div class="result-block" id="links-section" hidden>
+        <h3>Links found inside</h3>
+        <ul id="links-list" class="links-list"></ul>
+        </div>
+
+        <div class="result-block">
+        <h3>What to do next</h3>
+        <ul id="next-steps-list" class="next-steps-list"></ul>
+        </div>
+        </section>
+    </main>
+    <footer class="site-footer">
+    <div class="container">
+        <p>RedFlag.hr · Built during Syntax Hacks 2026 · Rule-based detection (no data leaves this app).</p>
+    </div>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

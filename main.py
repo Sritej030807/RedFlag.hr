@@ -1,20 +1,20 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from analyzer import analyze_offer
 
-app = FastAPI(title="RedFlag.hr API", version="0.2.0")
+app = FastAPI(title="RedFlag.hr API", version="0.3.0")
 
+app.mount("/static", StaticFiles(directory="static"), name="static")
 class OfferRequest(BaseModel):
     text: str
     sender_email: str = ""
 
 @app.get("/")
 def home():
-    return {
-        "app": "RedFlag.hr",
-        "message": "Your Python server is alive!"
-    }
+    return FileResponse("static/index.html")
 
 @app.get("/api/health")
 def health_check():
