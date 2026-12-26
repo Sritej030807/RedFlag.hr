@@ -49,6 +49,11 @@ const screenshotInput = document.getElementById("screenshot-input");
 const screenshotPreview = document.getElementById("screenshot-preview");
 const ocrStatus = document.getElementById("ocr-status");
 let currentPreviewUrl = null;
+const domainChecksSection = document.getElementById("domain-checks-section");
+const domainChecksList = document.getElementById("domain-checks-list");
+const replySection = document.getElementById("reply-section");
+const replyText = document.getElementById("reply-text");
+const copyReplyBtn = document.getElementById("copy-reply-btn");
 
 function loadSample(key) {
     const sample = SAMPLES[key];
@@ -261,7 +266,43 @@ function renderResults(originalText, data) {
     li.textContent = step;
     nextStepsList.appendChild(li);
   }
+    // Live RDAP domain age badges
+  domainChecksList.textContent = "";
+  if (data.domain_checks && data.domain_checks.length > 0) {
+    for (const check of data.domain_checks) {
+      const li = document.createElement("li");
+      let statusClass = "is-established";
+      if (check.age_days < 30) {
+        statusClass = "is-new";
+      } else if (check.age_days < 180) {
+        statusClass = "is-young";
+      }
+      li.className = `domain-check-item ${statusClass}`;
 
+      const nameSpan = document.createElement("strong");
+      nameSpan.textContent = check.domain;
+
+      const ageSpan = document.createElement("span");
+      ageSpan.textContent = `${formatAge(check.age_days)} (created ${check.created})`;
+
+      li.appendChild(nameSpan);
+      li.appendChild(ageSpan);
+      domainChecksList.appendChild(li);
+    }
+    domainChecksSection.hidden = false;
+  } else {
+    domainChecksSection.hidden = true;
+  }
+
+  // Safe verification reply (shown only for Suspicious / High Risk offers)
+  if (data.score >= 25) {
+    replyText.textContent = buildSafeReply(data);
+    copyReplyBtn.textContent = "Copy reply";
+    copyReplyBtn.classList.remove("is-copied");
+    replySection.hidden = false;
+  } else {
+    replySection.hidden = true;
+  }
   resultsSection.hidden = false;
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -337,4 +378,54 @@ uploadZone.addEventListener("drop", (event) => {
   event.preventDefault();
   uploadZone.classList.remove("is-dragging");
   handleScreenshotFile(event.dataTransfer.files[0]);
+});
+// Turn raw days (e.g. 10694) into human text (e.g. "29 years old")
+function formatAge(days) {
+  if (days >= 365) {
+    const years = Math.floor(days / 365);
+    return `${years} year${years === 1 ? "" : "s"} old`;
+  }
+  if (days >= 30) {
+    const months = Math.floor(days / 30);
+    return `${months} month${months === 1 ? "" : "s"} old`;
+  }
+  return `${days} day${days === 1 ? "" : "s"} old`;
+}
+
+// Build a polite, context-aware verification reply based on what triggered
+function buildSafeReply(data) {
+  const titles = data.red_flags.map((f) => f.title.toLowerCase());
+  const lines = [
+    "Hi,",
+    "",
+    "Thank you for reaching out regarding this opportunity. Before I proceed or share any personal details, could you please confirm the following?",
+    "",
+    "1. Please send the role details from an official company email address.",
+    "2. Share the direct link to this opening on your company's official Careers page.",
+  ];
+
+  if (titles.some((t) => t.includes("fee") || t.includes("payment"))) {
+    lines.push("3. Confirm that there is no registration, training, or deposit fee required.");
+  }
+  if (titles.some((t) => t.includes("sensitive"))) {
+    lines.push("• I am unable to share OTPs, banking details, or ID copies prior to a verified interview.");
+  }
+
+  lines.push("", "Thank you for understanding!");
+  return lines.join("\n");
+}
+
+// Real Clipboard API copy button!
+copyReplyBtn.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(replyText.textContent);
+    copyReplyBtn.textContent = "Copied!";
+    copyReplyBtn.classList.add("is-copied");
+    setTimeout(() => {
+      copyReplyBtn.textContent = "Copy reply";
+      copyReplyBtn.classList.remove("is-copied");
+    }, 2000);
+  } catch (err) {
+    copyReplyBtn.textContent = "Select & Ctrl+C";
+  }
 });
