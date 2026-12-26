@@ -32,14 +32,14 @@
                 <span class="brand-mark" aria-hidden="true">RF</span>
                 <span class="brand-name">RedFlag.hr</span>
             </a>
-            <a href="/docs" class="heads-link" target="_blank" rel="noopener">API Docs</a>
+            <a href="/docs" class="header-link" target="_blank" rel="noopener">API Docs</a>
         </div>
     </header>
     <main class="container main-content">
         <section class="intro">
             <h1>Check an internship offer before you pay or reply</h1>
             <p class="subtitle">
-                Paste any Whatsapp, email, or LinkedIn offer message. RedFlag.hr flags upfront fee traps,
+                Paste any WhatsApp, email, or LinkedIn offer message. RedFlag.hr flags upfront fee traps,
                 shady HR emails, risky links, and pressure tactics in plain English.
             </p>
         </section>
@@ -51,6 +51,15 @@
                 <button type="button" class="sample-btn" id="sample-real">Real offer</button>
             </div>
         <form id="offer-form">
+            <div class="upload-zone" id="upload-zone">
+                <input type="file" id="screenshot-input" accept="image/*" hidden />
+                <label for="screenshot-input" class="upload-label">
+                <span class="upload-title">Upload a screenshot (PNG / JPG)</span>
+                <span class="upload-hint">or drag &amp; drop a WhatsApp or email screenshot here</span>
+                </label>
+                <img id="screenshot-preview" class="screenshot-preview" alt="Uploaded offer screenshot" hidden />
+                <p id="ocr-status" class="ocr-status" role="status" aria-live="polite" hidden></p>
+            </div>
         <div class="field">
             <label for="sender-email">Sender email <span class="optional">(optional)</span></label>
             <input
@@ -124,7 +133,8 @@
         <p>RedFlag.hr · Built during Syntax Hacks 2026 · Rule-based detection (no data leaves this app).</p>
     </div>
     </footer>
-
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="/static/app.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>

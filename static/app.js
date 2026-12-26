@@ -44,6 +44,11 @@ const flagsList = document.getElementById("flags-list");
 const linksSection = document.getElementById("links-section");
 const linksList = document.getElementById("links-list");
 const nextStepsList = document.getElementById("next-steps-list");
+const uploadZone = document.getElementById("upload-zone");
+const screenshotInput = document.getElementById("screenshot-input");
+const screenshotPreview = document.getElementById("screenshot-preview");
+const ocrStatus = document.getElementById("ocr-status");
+let currentPreviewUrl = null;
 
 function loadSample(key) {
     const sample = SAMPLES[key];
@@ -63,6 +68,13 @@ clearBtn.addEventListener("click", () => {
   errorBox.hidden = true;
   resultsSection.hidden = true;
   offerInput.focus();
+  screenshotInput.value = "";
+  screenshotPreview.hidden = true;
+  ocrStatus.hidden = true;
+  if (currentPreviewUrl) {
+    URL.revokeObjectURL(currentPreviewUrl);
+    currentPreviewUrl = null;
+  }
 });
 
 // 5. Handle form submit -> send POST request to our Python backend
@@ -253,3 +265,76 @@ function renderResults(originalText, data) {
   resultsSection.hidden = false;
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+// 8. Screenshot upload + drag-and-drop -> read text with Tesseract.js
+async function handleScreenshotFile(file) {
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    ocrStatus.textContent = "Please upload an image file (PNG, JPG, or WebP).";
+    ocrStatus.className = "ocr-status is-error";
+    ocrStatus.hidden = false;
+    return;
+  }
+
+  // Show instant thumbnail preview (and clean up any previous preview URL)
+  if (currentPreviewUrl) {
+    URL.revokeObjectURL(currentPreviewUrl);
+  }
+  currentPreviewUrl = URL.createObjectURL(file);
+  screenshotPreview.src = currentPreviewUrl;
+  screenshotPreview.hidden = false;
+
+  ocrStatus.textContent = "Loading text reader (first time takes a few seconds)...";
+  ocrStatus.className = "ocr-status";
+  ocrStatus.hidden = false;
+  analyzeBtn.disabled = true;
+
+  try {
+    const result = await Tesseract.recognize(file, "eng", {
+      logger: (info) => {
+        if (info.status === "recognizing text") {
+          const pct = Math.round(info.progress * 100);
+          ocrStatus.textContent = `Reading text from screenshot... ${pct}%`;
+        }
+      },
+    });
+
+    const extractedText = result.data.text.trim();
+    if (!extractedText) {
+      ocrStatus.textContent = "No readable text found. Try a clearer, brighter screenshot.";
+      ocrStatus.className = "ocr-status is-error";
+      return;
+    }
+
+    offerInput.value = extractedText;
+    ocrStatus.textContent = "Text extracted! Scanning automatically — you can edit any typos below.";
+    ocrStatus.className = "ocr-status is-ok";
+    form.requestSubmit(); // reuses your exact existing /api/analyze logic!
+  } catch (err) {
+    ocrStatus.textContent = `Could not read image: ${err.message}`;
+    ocrStatus.className = "ocr-status is-error";
+  } finally {
+    analyzeBtn.disabled = false;
+  }
+}
+
+// File picker change
+screenshotInput.addEventListener("change", (event) => {
+  handleScreenshotFile(event.target.files[0]);
+});
+
+// Drag & drop support
+uploadZone.addEventListener("dragover", (event) => {
+  event.preventDefault(); // required so the browser lets you drop a file here
+  uploadZone.classList.add("is-dragging");
+});
+
+uploadZone.addEventListener("dragleave", () => {
+  uploadZone.classList.remove("is-dragging");
+});
+
+uploadZone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  uploadZone.classList.remove("is-dragging");
+  handleScreenshotFile(event.dataTransfer.files[0]);
+});
