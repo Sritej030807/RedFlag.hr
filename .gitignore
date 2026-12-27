@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .venv/
 .env
+fake_job_postings.csv
+.vscode/
+Thumbs.db
