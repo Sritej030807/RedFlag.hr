@@ -54,6 +54,18 @@ const domainChecksList = document.getElementById("domain-checks-list");
 const replySection = document.getElementById("reply-section");
 const replyText = document.getElementById("reply-text");
 const copyReplyBtn = document.getElementById("copy-reply-btn");
+const scoreBreakdown = document.getElementById("score-breakdown");
+const reportAgentSection = document.getElementById("report-agent-section");
+const generateReportBtn = document.getElementById("generate-report-btn");
+const reportStatus = document.getElementById("report-status");
+const reportOutput = document.getElementById("report-output");
+const reportMeta = document.getElementById("report-meta");
+const mailtoLink = document.getElementById("mailto-link");
+const downloadDossierBtn = document.getElementById("download-dossier-btn");
+const copyCyberBtn = document.getElementById("copy-cyber-btn");
+const cyberPreview = document.getElementById("cyber-preview");
+let currentReport = null;
+let lastScannedPayload = { text: "", sender_email: "" };
 
 function loadSample(key) {
     const sample = SAMPLES[key];
@@ -76,6 +88,9 @@ clearBtn.addEventListener("click", () => {
   screenshotInput.value = "";
   screenshotPreview.hidden = true;
   ocrStatus.hidden = true;
+  reportOutput.hidden = true;
+  reportStatus.hidden = true;
+  currentReport = null;
   if (currentPreviewUrl) {
     URL.revokeObjectURL(currentPreviewUrl);
     currentPreviewUrl = null;
@@ -201,7 +216,23 @@ function renderResults(originalText, data) {
     count === 0
       ? "0 red flags detected in this message."
       : `${count} red flag${count === 1 ? "" : "s"} detected.`;
+    // Show hybrid ML vs Rule score breakdown
+  const mlScore = data.ml_score ?? 0;
+  const ruleScore = data.rule_score ?? data.score;
+  scoreBreakdown.textContent =
+    `Hybrid score — ML model (17,880 real postings): ${mlScore}/100 · Security rules: ${ruleScore}/100`;
 
+  // Remember the latest scanned offer so the Reporting Agent can use it
+  lastScannedPayload = {
+    text: originalText,
+    sender_email: senderInput.value.trim(),
+  };
+
+  // Show Reporting Agent only for Suspicious / High Risk offers
+  reportOutput.hidden = true;
+  reportStatus.hidden = true;
+  currentReport = null;
+  reportAgentSection.hidden = data.score < 25;
   // Highlighted message preview
   renderHighlightedMessage(originalText, data.red_flags);
 
@@ -427,5 +458,78 @@ copyReplyBtn.addEventListener("click", async () => {
     }, 2000);
   } catch (err) {
     copyReplyBtn.textContent = "Select & Ctrl+C";
+  }
+});
+// 9. Automated Scam-Reporting Agent (calls POST /api/report)
+generateReportBtn.addEventListener("click", async () => {
+  if (!lastScannedPayload.text) return;
+
+  generateReportBtn.disabled = true;
+  generateReportBtn.textContent = "Generating...";
+  reportStatus.hidden = true;
+
+  try {
+    const response = await fetch("/api/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lastScannedPayload),
+    });
+    const report = await response.json();
+    if (!response.ok) {
+      throw new Error(report.detail || `Server error (${response.status})`);
+    }
+
+    currentReport = report;
+    reportMeta.textContent = `Report ID: ${report.report_id} · Generated: ${report.generated_at} · Review before submitting`;
+
+    // Safety check: only assign href if it's truly a mailto: link
+    if (report.mailto_url && report.mailto_url.startsWith("mailto:")) {
+      mailtoLink.href = report.mailto_url;
+    }
+
+    cyberPreview.textContent = report.cybercrime_summary;
+    copyCyberBtn.textContent = "Copy Cybercrime Summary";
+    copyCyberBtn.classList.remove("is-copied");
+    reportOutput.hidden = false;
+    reportStatus.textContent = "Evidence dossier ready! Review every detail before filing or emailing.";
+    reportStatus.className = "ocr-status is-ok";
+    reportStatus.hidden = false;
+  } catch (err) {
+    reportStatus.textContent = `Could not generate report: ${err.message}`;
+    reportStatus.className = "ocr-status is-error";
+    reportStatus.hidden = false;
+  } finally {
+    generateReportBtn.disabled = false;
+    generateReportBtn.textContent = "Generate Report Dossier";
+  }
+});
+
+// Download the complete dossier as a .txt file using Blob + temporary link
+downloadDossierBtn.addEventListener("click", () => {
+  if (!currentReport) return;
+  const blob = new Blob([currentReport.full_dossier_text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${currentReport.report_id}-evidence.txt`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+
+// Copy Cybercrime Complaint Summary
+copyCyberBtn.addEventListener("click", async () => {
+  if (!currentReport) return;
+  try {
+    await navigator.clipboard.writeText(currentReport.cybercrime_summary);
+    copyCyberBtn.textContent = "Copied!";
+    copyCyberBtn.classList.add("is-copied");
+    setTimeout(() => {
+      copyCyberBtn.textContent = "Copy Cybercrime Summary";
+      copyCyberBtn.classList.remove("is-copied");
+    }, 2000);
+  } catch (err) {
+    copyCyberBtn.textContent = "Select & Ctrl+C";
   }
 });

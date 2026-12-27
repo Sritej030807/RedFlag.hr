@@ -4,7 +4,14 @@ from difflib import SequenceMatcher
 import json
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
+import os
+from train_model import predict_scam_probability
 
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "model.json")
+ML_MODEL = None
+if os.path.exists(MODEL_PATH):
+    with open(MODEL_PATH, mode="r", encoding="utf-8") as f:
+        ML_MODEL = json.load(f)
 OFFICIAL_BRANDS = {
     "google": {"google.com", "google.co.in", "withgoogle.com"},
     "microsoft": {"microsoft.com"},
@@ -298,7 +305,16 @@ def analyze_offer(text: str, sender_email: str = "") -> dict:
                             url,
                             f"Domain '{info['domain']}' is only {info['age_days']} days old ({info['created']}). Verify the company independently.",
                         )
-    score = min(sum(flag["points"] for flag in flags), 100)
+    # Rule-based score from explicit traps (fees, OTP, lookalikes, new RDAP domains)
+    rule_score = min(sum(flag["points"] for flag in flags), 100)
+
+# ML probability score learned from 17,880 real job postings (0–100)
+    ml_score = 0
+    if ML_MODEL is not None:
+        ml_score = round(predict_scam_probability(text, ML_MODEL) * 100)
+
+# Safety-first hybrid score: highest signal wins so neither engine hides a real threat
+    score = max(rule_score, ml_score)
     
     if score >= 60:
         verdict = "High Risk"
@@ -328,6 +344,8 @@ def analyze_offer(text: str, sender_email: str = "") -> dict:
         "links_found": links_found,
         "next_steps": next_steps,
         "domain_checks": domain_checks,
+        "rule_score": rule_score,
+        "ml_score": ml_score,
     }
 if __name__ == "__main__":
     fake_offer = """

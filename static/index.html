@@ -1,7 +1,8 @@
 <!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width-device-width", initial-scale="1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RedFlag.hr - Offer-Letter Lie Detector for Students</title>
     <meta
         name="description"
@@ -19,8 +20,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-        href="https://fonts.googleapis.com/css2?
-        family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
         rel="stylesheet"
     />
     <link rel="stylesheet" href="/static/style.css" />
@@ -105,6 +105,7 @@
             <div class="score-bar-fill" id="score-bar-fill"></div>
         </div>
         <p id="flag-count" class="flag-count"></p>
+        <p id="score-breakdown" class="score-breakdown"></p>
         </div>
 
         <div class="result-block">
@@ -133,6 +134,33 @@
             </div>
         <pre class="reply-box"><code id="reply-text"></code></pre>
         </div>
+        <div class="result-block" id="report-agent-section" hidden>
+        <div class="reply-header">
+        <h3>Automated scam-reporting agent</h3>
+        <button type="button" class="btn-primary btn-sm" id="generate-report-btn">
+            Generate Report Dossier
+        </button>
+        </div>
+        <p class="agent-intro">
+        Prepares review-ready evidence reports for your college placement cell, cybercrime
+        portal (<code>cybercrime.gov.in</code> / 1930), and domain abuse teams.
+        </p>
+        <p id="report-status" class="ocr-status" role="status" aria-live="polite" hidden></p>
+
+        <div id="report-output" class="report-output" hidden>
+        <p id="report-meta" class="report-meta"></p>
+        <div class="agent-actions">
+            <a id="mailto-link" class="agent-action-btn" href="#">Open Placement Cell Email</a>
+            <button type="button" class="agent-action-btn" id="download-dossier-btn">
+            Download Full Dossier (.txt)
+            </button>
+            <button type="button" class="agent-action-btn" id="copy-cyber-btn">
+            Copy Cybercrime Summary
+            </button>
+        </div>
+        <pre class="reply-box"><code id="cyber-preview"></code></pre>
+        </div>
+        </div>
         <div class="result-block">
         <h3>What to do next</h3>
         <ul id="next-steps-list" class="next-steps-list"></ul>
@@ -146,6 +174,6 @@
     </footer>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <script src="/static/app.js"></script>
-    <script src="/static/app.js"></script>
+    <script src="/static/app.js?v=2"></script>
 </body>
 </html>

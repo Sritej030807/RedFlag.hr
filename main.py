@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from analyzer import analyze_offer
+from reporter import build_evidence_report
 
 app = FastAPI(title="RedFlag.hr API", version="0.3.0")
 
@@ -28,3 +29,13 @@ def analyze(payload: OfferRequest):
             detail="Please paste an offer message to analyze.",
         )
     return analyze_offer(payload.text, payload.sender_email)
+@app.post("/api/report")
+def generate_report(payload: OfferRequest):
+    if not payload.text.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Please paste an offer message before generating a report.",
+        )
+
+    analysis = analyze_offer(payload.text, payload.sender_email)
+    return build_evidence_report(payload.text, payload.sender_email, analysis)
